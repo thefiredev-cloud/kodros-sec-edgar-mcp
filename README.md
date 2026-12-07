@@ -12,21 +12,42 @@ Part of the [Kodros](https://kodros.ai) local AI stack.
 
 ## How it works
 
+An assistant asks for a number; the server pulls it from the filing and hands it back with the accession number, form, date and XBRL tag.
+
 ```mermaid
 flowchart LR
-  Client[MCP client: Claude, Hermes, OMP] -->|stdio| Server[server.py: 18 fs_* tools]
-  Server --> Core[core.py: HTTP, cache, EDGAR normalizing]
-  Core -->|8 req/s, contact User-Agent| SEC[sec.gov and data.sec.gov]
-  Core --> Cache[(disk cache)]
-  Collector[sec-edgar-collect CLI] --> Signals[signals_sec.py, signals_mkt.py]
-  Signals --> DB[(SQLite signal store)]
-  Outcomes[outcomes.py: 1/5/10/20 day forward returns] --> DB
-  Server --> DB
+  subgraph b0["Your machine"]
+    server["MCP server<br/>server.py, 18 fs_* tools over stdio"]
+    core["core.py<br/>HTTP, throttle, cache, EDGAR normalizing"]
+    cache[("Disk cache<br/>~/.cache/sec-edgar-mcp")]
+    collector["Collector CLI<br/>sec-edgar-collect: daily index sweep"]
+    signals["Signal rules<br/>signals_sec.py, signals_mkt.py"]
+    outcomes["Outcome grading<br/>1, 5, 10, 20 day forward returns vs control"]
+    db[("Signal store<br/>SQLite, ~/.local/share/sec-edgar-mcp")]
+  end
+  client["MCP client<br/>any assistant, its own model"]
+  sec["SEC EDGAR<br/>sec.gov, data.sec.gov"]
+  mkt["Market data<br/>Yahoo chart, Polymarket, Kalshi"]
+  client ==>|"stdio tool calls"| server
+  server ==>|"lookup, series, filings"| core
+  core ==>|"about 8 req/s, contact User-Agent"| sec
+  core -.->|"prices, markets"| mkt
+  core -->|"TTL cache"| cache
+  server -->|"read-only open"| db
+  collector -->|"new filings"| signals
+  signals -->|"insert, dedupe key"| db
+  collector -->|"resolve, grade"| outcomes
+  outcomes -->|"bars, outcomes"| db
+  collector -.->|"fetch"| core
 ```
 
-Static diagram: [docs/architecture.svg](docs/architecture.svg). Step-by-step build: [BUILD.md](BUILD.md).
+1. **Tools over stdio.** `server.py` exposes 18 `fs_*` tools: company lookup, XBRL series with restatements flagged, a snapshot, comparison of up to 8 companies, one Item of a filing, Form 4 trades, price history, a DCF calculator that fetches nothing, and signal queries.
+2. **One HTTP core.** `core.py` sends the contact `User-Agent` the SEC requires, throttles to about 8 requests per second, retries, and caches on disk. It has no MCP imports, so it tests offline.
+3. **Optional market data.** Yahoo's chart endpoint for prices, public Polymarket and Kalshi APIs for prediction-market signals.
+4. **A collector grades signals.** `sec-edgar-collect` sweeps the EDGAR daily index, writes signals to SQLite, and scores each signal type against an equal-weight control over 1, 5, 10 and 20 day forward returns.
+5. **The server never writes.** Tools open the signal store read-only. No order, transfer or account tools. Missing data is null, never zero.
 
-`core.py` has no MCP imports, so it tests offline. The tools cover company lookup, reported XBRL series with restatements flagged, a fundamentals snapshot, side-by-side comparison of up to 8 companies, reading one Item of a filing, Form 4 insider trades, price history and a DCF calculator that fetches nothing. A collector sweeps the EDGAR daily index and grades each signal type against an equal-weight control. No language model sits in the data path. Missing data comes back as null, never zero.
+Walkthrough with source paths: [docs/architecture.md](docs/architecture.md). Step-by-step build: [BUILD.md](BUILD.md).
 
 ## Stack
 
