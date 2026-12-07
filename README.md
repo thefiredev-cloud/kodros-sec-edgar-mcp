@@ -14,7 +14,32 @@ Part of the [Kodros](https://kodros.ai) local AI stack.
 
 An assistant asks for a number; the server pulls it from the filing and hands it back with the accession number, form, date and XBRL tag.
 
-![Architecture](docs/architecture.svg)
+```mermaid
+flowchart LR
+  subgraph b0["Your machine"]
+    server["MCP server<br/>server.py, 18 fs_* tools over stdio"]
+    core["core.py<br/>HTTP, throttle, cache, EDGAR normalizing"]
+    cache[("Disk cache<br/>~/.cache/sec-edgar-mcp")]
+    collector["Collector CLI<br/>sec-edgar-collect: daily index sweep"]
+    signals["Signal rules<br/>signals_sec.py, signals_mkt.py"]
+    outcomes["Outcome grading<br/>1, 5, 10, 20 day forward returns vs control"]
+    db[("Signal store<br/>SQLite, ~/.local/share/sec-edgar-mcp")]
+  end
+  client["MCP client<br/>any assistant, its own model"]
+  sec["SEC EDGAR<br/>sec.gov, data.sec.gov"]
+  mkt["Market data<br/>Yahoo chart, Polymarket, Kalshi"]
+  client ==>|"stdio tool calls"| server
+  server ==>|"lookup, series, filings"| core
+  core ==>|"about 8 req/s, contact User-Agent"| sec
+  core -.->|"prices, markets"| mkt
+  core -->|"TTL cache"| cache
+  server -->|"read-only open"| db
+  collector -->|"new filings"| signals
+  signals -->|"insert, dedupe key"| db
+  collector -->|"resolve, grade"| outcomes
+  outcomes -->|"bars, outcomes"| db
+  collector -.->|"fetch"| core
+```
 
 1. **Tools over stdio.** `server.py` exposes 18 `fs_*` tools: company lookup, XBRL series with restatements flagged, a snapshot, comparison of up to 8 companies, one Item of a filing, Form 4 trades, price history, a DCF calculator that fetches nothing, and signal queries.
 2. **One HTTP core.** `core.py` sends the contact `User-Agent` the SEC requires, throttles to about 8 requests per second, retries, and caches on disk. It has no MCP imports, so it tests offline.

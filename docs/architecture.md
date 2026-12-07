@@ -2,9 +2,32 @@
 
 A read-only MCP server that gives an AI assistant numbers from SEC filings, each one tagged with the filing it came from. No language model sits between the filing and the answer.
 
-![SEC EDGAR MCP architecture](architecture.svg)
-
-The diagram is generated with [Archify](https://github.com/tt-a1i/archify) from [architecture.archify.json](architecture.archify.json). Every box cites the source lines it describes, pinned to one commit.
+```mermaid
+flowchart LR
+  subgraph b0["Your machine"]
+    server["MCP server<br/>server.py, 18 fs_* tools over stdio"]
+    core["core.py<br/>HTTP, throttle, cache, EDGAR normalizing"]
+    cache[("Disk cache<br/>~/.cache/sec-edgar-mcp")]
+    collector["Collector CLI<br/>sec-edgar-collect: daily index sweep"]
+    signals["Signal rules<br/>signals_sec.py, signals_mkt.py"]
+    outcomes["Outcome grading<br/>1, 5, 10, 20 day forward returns vs control"]
+    db[("Signal store<br/>SQLite, ~/.local/share/sec-edgar-mcp")]
+  end
+  client["MCP client<br/>any assistant, its own model"]
+  sec["SEC EDGAR<br/>sec.gov, data.sec.gov"]
+  mkt["Market data<br/>Yahoo chart, Polymarket, Kalshi"]
+  client ==>|"stdio tool calls"| server
+  server ==>|"lookup, series, filings"| core
+  core ==>|"about 8 req/s, contact User-Agent"| sec
+  core -.->|"prices, markets"| mkt
+  core -->|"TTL cache"| cache
+  server -->|"read-only open"| db
+  collector -->|"new filings"| signals
+  signals -->|"insert, dedupe key"| db
+  collector -->|"resolve, grade"| outcomes
+  outcomes -->|"bars, outcomes"| db
+  collector -.->|"fetch"| core
+```
 
 ## 1. The client calls a tool
 
@@ -36,7 +59,7 @@ The MCP tools open SQLite with `mode=ro`. Only the collector writes. There are n
 
 Source: `src/fin_sets/server.py` (`store.connect(readonly=True)`), `src/fin_sets/store.py`.
 
-## Same picture as text
+## Same picture, fewer labels
 
 ```mermaid
 flowchart LR
