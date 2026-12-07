@@ -1,0 +1,330 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "SEC EDGAR MCP: filings in, cited numbers out",
+    "output": "architecture.html",
+    "quality_profile": "showcase",
+    "locale": "en",
+    "repository": {
+      "url": "https://github.com/thefiredev-cloud/kodros-sec-edgar-mcp.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "8ee0344ca1b073bbddfafc4746d2fd220ec1f07d"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "client",
+      "type": "external",
+      "label": "MCP client",
+      "sublabel": "any assistant, its own model",
+      "sources": [
+        {
+          "path": "README.md",
+          "line": 45,
+          "end_line": 51
+        }
+      ]
+    },
+    {
+      "id": "server",
+      "type": "backend",
+      "label": "MCP server",
+      "sublabel": "server.py, 18 fs_* tools over stdio",
+      "tag": "read-only",
+      "sources": [
+        {
+          "path": "src/fin_sets/server.py",
+          "line": 14,
+          "end_line": 18
+        },
+        {
+          "path": "src/fin_sets/server.py",
+          "line": 34,
+          "end_line": 35
+        },
+        {
+          "path": "src/fin_sets/server.py",
+          "line": 268,
+          "end_line": 268
+        }
+      ]
+    },
+    {
+      "id": "core",
+      "type": "backend",
+      "label": "core.py",
+      "sublabel": "HTTP, throttle, cache, EDGAR normalizing",
+      "sources": [
+        {
+          "path": "src/fin_sets/core.py",
+          "line": 42,
+          "end_line": 53
+        },
+        {
+          "path": "src/fin_sets/core.py",
+          "line": 71,
+          "end_line": 71
+        }
+      ]
+    },
+    {
+      "id": "sec",
+      "type": "external",
+      "label": "SEC EDGAR",
+      "sublabel": "sec.gov, data.sec.gov",
+      "sources": [
+        {
+          "path": "src/fin_sets/core.py",
+          "line": 29,
+          "end_line": 29
+        },
+        {
+          "path": "src/fin_sets/core.py",
+          "line": 118,
+          "end_line": 118
+        }
+      ]
+    },
+    {
+      "id": "mkt",
+      "type": "external",
+      "label": "Market data",
+      "sublabel": "Yahoo chart, Polymarket, Kalshi",
+      "sources": [
+        {
+          "path": "src/fin_sets/core.py",
+          "line": 499,
+          "end_line": 500
+        },
+        {
+          "path": "src/fin_sets/signals_mkt.py",
+          "line": 192,
+          "end_line": 192
+        },
+        {
+          "path": "src/fin_sets/signals_mkt.py",
+          "line": 223,
+          "end_line": 223
+        }
+      ]
+    },
+    {
+      "id": "cache",
+      "type": "database",
+      "label": "Disk cache",
+      "sublabel": "~/.cache/sec-edgar-mcp",
+      "sources": [
+        {
+          "path": "src/fin_sets/core.py",
+          "line": 25,
+          "end_line": 25
+        },
+        {
+          "path": "src/fin_sets/core.py",
+          "line": 67,
+          "end_line": 67
+        }
+      ]
+    },
+    {
+      "id": "collector",
+      "type": "backend",
+      "label": "Collector CLI",
+      "sublabel": "sec-edgar-collect: daily index sweep",
+      "sources": [
+        {
+          "path": "src/fin_sets/collect.py",
+          "line": 3,
+          "end_line": 3
+        },
+        {
+          "path": "src/fin_sets/collect.py",
+          "line": 43,
+          "end_line": 43
+        },
+        {
+          "path": "src/fin_sets/collect.py",
+          "line": 83,
+          "end_line": 83
+        }
+      ]
+    },
+    {
+      "id": "signals",
+      "type": "backend",
+      "label": "Signal rules",
+      "sublabel": "signals_sec.py, signals_mkt.py",
+      "sources": [
+        {
+          "path": "src/fin_sets/signals_sec.py"
+        },
+        {
+          "path": "src/fin_sets/signals_mkt.py",
+          "line": 188,
+          "end_line": 188
+        }
+      ]
+    },
+    {
+      "id": "outcomes",
+      "type": "backend",
+      "label": "Outcome grading",
+      "sublabel": "1, 5, 10, 20 day forward returns vs control",
+      "sources": [
+        {
+          "path": "src/fin_sets/outcomes.py",
+          "line": 57,
+          "end_line": 57
+        },
+        {
+          "path": "src/fin_sets/outcomes.py",
+          "line": 89,
+          "end_line": 89
+        },
+        {
+          "path": "src/fin_sets/outcomes.py",
+          "line": 146,
+          "end_line": 146
+        }
+      ]
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "Signal store",
+      "sublabel": "SQLite, ~/.local/share/sec-edgar-mcp",
+      "sources": [
+        {
+          "path": "src/fin_sets/store.py",
+          "line": 11,
+          "end_line": 11
+        },
+        {
+          "path": "src/fin_sets/store.py",
+          "line": 44,
+          "end_line": 49
+        }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Your machine",
+      "wraps": [
+        "server",
+        "core",
+        "cache",
+        "collector",
+        "signals",
+        "outcomes",
+        "db"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "c1",
+      "from": "client",
+      "to": "server",
+      "label": "stdio tool calls",
+      "variant": "emphasis"
+    },
+    {
+      "id": "c2",
+      "from": "server",
+      "to": "core",
+      "label": "lookup, series, filings",
+      "variant": "emphasis"
+    },
+    {
+      "id": "c3",
+      "from": "core",
+      "to": "sec",
+      "label": "about 8 req/s, contact User-Agent",
+      "variant": "emphasis"
+    },
+    {
+      "id": "c4",
+      "from": "core",
+      "to": "mkt",
+      "label": "prices, markets",
+      "variant": "dashed"
+    },
+    {
+      "id": "c5",
+      "from": "core",
+      "to": "cache",
+      "label": "TTL cache"
+    },
+    {
+      "id": "c6",
+      "from": "server",
+      "to": "db",
+      "label": "read-only open",
+      "variant": "security"
+    },
+    {
+      "id": "c7",
+      "from": "collector",
+      "to": "signals",
+      "label": "new filings"
+    },
+    {
+      "id": "c8",
+      "from": "signals",
+      "to": "db",
+      "label": "insert, dedupe key"
+    },
+    {
+      "id": "c9",
+      "from": "collector",
+      "to": "outcomes",
+      "label": "resolve, grade"
+    },
+    {
+      "id": "c10",
+      "from": "outcomes",
+      "to": "db",
+      "label": "bars, outcomes"
+    },
+    {
+      "id": "c11",
+      "from": "collector",
+      "to": "core",
+      "label": "fetch",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Every number cited",
+      "items": [
+        "Accession number, form, filed date and XBRL tag on each figure",
+        "Missing data is null, never zero"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Nothing in the data path",
+      "items": [
+        "No language model between the filing and the answer",
+        "No order, transfer or account tools"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Signals graded, not sold",
+      "items": [
+        "Each signal type scored against an equal-weight control",
+        "Survivorship bias noted: the universe is today's liquid tickers"
+      ]
+    }
+  ]
+}
